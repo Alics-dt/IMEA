@@ -1,8 +1,17 @@
 import torch
+import platform
+
+# 判断系统类型
+system_type = platform.system()
 
 class Config:
     # 数据配置
-    data_root = r'/Users/jiangtinghao/Downloads/Data/tuh_eeg_seizure/labeltuhto'
+    if system_type == "Darwin":
+        data_root = r'/Users/jiangtinghao/Downloads/Data/tuh_eeg_seizure/labeltuhto'
+        print(f"System type: macOS")
+    else:
+        data_root = r'G:labeltuhto/labeltuhto'
+        print(f"System type: Windows")
     batch_size = 8
     valid_ratio = 0.3
     num_workers = 4
