@@ -13,7 +13,7 @@ class Config:
     else:
         data_root = r'G:/labeltuhto'
         num_workers = 0
-    batch_size = 8
+    batch_size = 32
     valid_ratio = 0.3
 
     # 模型参数
