@@ -11,7 +11,7 @@ class Config:
         num_workers = 4
 
     else:
-        data_root = r'G:labeltuhto/labeltuhto'
+        data_root = r'G:/labeltuhto'
         num_workers = 0
     batch_size = 8
     valid_ratio = 0.3
