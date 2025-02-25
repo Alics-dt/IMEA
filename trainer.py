@@ -1,6 +1,4 @@
 import torch
-from torch.utils.tensorboard import SummaryWriter
-import numpy as np
 from config import Config
 import torch.nn as nn
 from visualizer import Visualizer
@@ -71,6 +69,7 @@ class Trainer:
             for inputs, labels, summary in self.valid_loader:
                 inputs = inputs.to(Config.device)
                 labels = labels.to(Config.device)
+                summary = summary.to(Config.device)
 
                 outputs = self.model(inputs)
 
@@ -78,13 +77,15 @@ class Trainer:
 
                 total_loss += loss.item() * inputs.size(0)
                 preds = (torch.sigmoid(outputs) > 0.5).float()
-                correct += (preds == labels).all(dim=1).sum().item()
+                # correct += (preds == labels).all(dim=1).sum().item()
 
                 # 判断逻辑
-                # correct = (preds != 0).any().int().item()  # 如果有任何非零值，则为 1；否则为 0
+                # 计算 final_prediction
+                final_prediction = (preds != 0).any(dim=1).int().unsqueeze(1)
+                # 将 final_prediction 与 labels 比较，并更新 correct
+                correct += (final_prediction == summary).sum().item()
 
                 total += inputs.size(0)
-
                 all_preds.append(preds.cpu())
                 all_labels.append(labels.cpu())
 
