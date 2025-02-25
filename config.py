@@ -8,13 +8,13 @@ class Config:
     # 数据配置
     if system_type == "Darwin":
         data_root = r'/Users/jiangtinghao/Downloads/Data/tuh_eeg_seizure/labeltuhto'
-        print(f"System type: macOS")
+        num_workers = 4
+
     else:
         data_root = r'G:labeltuhto/labeltuhto'
-        print(f"System type: Windows")
+        num_workers = 0
     batch_size = 8
     valid_ratio = 0.3
-    num_workers = 4
 
     # 模型参数
     input_channels = 22  # EEG通道数
