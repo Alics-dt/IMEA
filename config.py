@@ -13,7 +13,7 @@ class Config:
     else:
         data_root = r'G:/labeltuhto'
         num_workers = 0
-    batch_size = 32
+    batch_size = 64
     valid_ratio = 0.3
 
     # 模型参数
@@ -25,7 +25,7 @@ class Config:
     final_pool_size = 10  # 最终自适应池化尺寸
 
     # 训练参数
-    epochs = 100
+    epochs = 30
     lr = 1e-3
     weight_decay = 1e-4
     min_lr = 1e-6  # 最小学习率

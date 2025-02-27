@@ -1,9 +1,11 @@
 from data_loader import get_dataloaders
-from models import EEGCNN
+from models import MoEEEGCNN
 from trainer import Trainer
 from config import Config
 import torch
 import platform
+from sklearn.model_selection import KFold
+from torch.utils.data import Subset, DataLoader
 
 def main():
     device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
@@ -16,15 +18,36 @@ def main():
     else:print(f"Unknown system type: {system_type}")
 
     # 初始化系统
-    train_loader, valid_loader = get_dataloaders()
-    model = EEGCNN()
-
+    train_loader, valid_loader, full = get_dataloaders()
+    model = MoEEEGCNN()
     # 打印模型结构
     print(model)
+    kf = KFold(n_splits=5, shuffle=True, random_state=42)
+    for train_idx, valid_idx in kf.split(full):
+        # 创建子集
+        train_subset = Subset(full, train_idx)
+        valid_subset = Subset(full, valid_idx)
+        # 创建DataLoader
+        train_loader = DataLoader(
+            train_subset,
+            batch_size=Config.batch_size,
+            shuffle=True,
+            num_workers=Config.num_workers
+        )
+        valid_loader = DataLoader(
+            valid_subset,
+            batch_size=Config.batch_size,
+            shuffle=False,
+            num_workers=Config.num_workers
+        )
 
-    # 训练流程
-    trainer = Trainer(model, train_loader, valid_loader)
-    trainer.train(Config.epochs)
-
+        model = MoEEEGCNN()
+        print(model)
+        # 训练流程
+        trainer = Trainer(model, train_loader, valid_loader)
+        trainer.train(Config.epochs)
+        print('----------------------------------------------------')
+    # trainer = Trainer(model, train_loader, valid_loader)
+    # trainer.train(Config.epochs)
 if __name__ == "__main__":
     main()

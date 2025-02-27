@@ -5,7 +5,6 @@ from torch.utils.data import Dataset, DataLoader
 from scipy.io import loadmat
 from pathlib import Path
 
-
 class EEGDataset(Dataset):
     def __init__(self, mat_files, mode="train"):
         self.samples = []
@@ -59,8 +58,8 @@ class EEGDataset(Dataset):
 
 def get_dataloaders():
     mat_files = list(Path(Config.data_root).glob("*.mat"))
-
     full_dataset = EEGDataset(mat_files)
+
     train_size = int(len(full_dataset) * (1 - Config.valid_ratio))
     valid_size = len(full_dataset) - train_size
 
@@ -82,4 +81,4 @@ def get_dataloaders():
         num_workers=Config.num_workers
     )
 
-    return train_loader, valid_loader
+    return train_loader, valid_loader, full_dataset

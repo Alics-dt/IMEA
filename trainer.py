@@ -79,7 +79,7 @@ class Trainer:
 
                 # 获取概率和预测结果
                 sigmoid_outputs = torch.sigmoid(outputs)
-                preds = (sigmoid_outputs > 0.32).float()
+                preds = (sigmoid_outputs > 0.5).float()
                 # correct += (preds == labels).all(dim=1).sum().item()
 
                 # 生成最终预测（是否存在至少一个阳性）
@@ -99,8 +99,10 @@ class Trainer:
 
         # 转换为numpy数组
         final_preds = torch.cat(all_final_preds).numpy()
-        summaries = torch.cat(all_summaries).numpy().flatten()
+        summaries = torch.cat(all_summaries).numpy()
         combined_probs = torch.cat(all_probs).numpy().flatten()
+        # print("final_preds shape:", final_preds.shape)
+        # print("summaries shape:", torch.cat(all_summaries).numpy().shape)
 
         # 计算敏感度和特异度
         TP = ((final_preds == 1) & (summaries == 1)).sum()
@@ -145,8 +147,8 @@ class Trainer:
             self.visualizer.update_metrics(train_loss, valid_loss, train_acc, valid_acc)
 
             # 定期生成可视化
-            # if epoch % Config.plot_freq == 0:
-            # self.visualizer.plot_training_dashboard()
+            if epoch % Config.plot_freq == 0:
+                self.visualizer.plot_training_dashboard()
             # self.visualizer.plot_confusion_matrices(val_labels.numpy(), val_preds.numpy())
 
             # 使用验证集第一个样本进行解释

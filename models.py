@@ -1,12 +1,7 @@
 import torch
-from config import Config
 import torch.nn as nn
+import torch.nn.functional as F
 from config import Config
-
-import torch
-import torch.nn as nn
-from config import Config
-
 
 class DepthwiseSeparableConv1d(nn.Module):
     """深度可分离卷积的1D实现（保持特征图长度）"""
@@ -82,60 +77,60 @@ class MobileNet1D(nn.Module):
         return self.global_pool(x)
 
 
-class EEGCNN1(nn.Module):
-    def __init__(self):
+class GatingNetwork(nn.Module):
+    """门控网络，用于动态选择专家"""
+
+    def __init__(self, input_size, num_experts):
         super().__init__()
-
-        self.feature_extractor = MobileNet1D()
-
-        # 动态计算分类器输入维度
-        with torch.no_grad():
-            dummy = torch.randn(1, Config.input_channels, Config.seq_length)
-            out_features = self.feature_extractor(dummy).view(1, -1).shape[1]
-
-        self.classifier = nn.Sequential(
-            nn.Flatten(),
-            nn.Linear(out_features, 512),
-            nn.ReLU(),
-            nn.Dropout(0.5),
-            nn.Linear(512, 1)
-        )
+        self.fc1 = nn.Linear(input_size, 128)
+        self.fc2 = nn.Linear(128, num_experts)
+        self.softmax = nn.Softmax(dim=-1)  # 归一化为概率分布
 
     def forward(self, x):
-        features = self.feature_extractor(x)
-        return self.classifier(features)
+        x = F.relu(self.fc1(x))
+        logits = self.fc2(x)
+        gate_weights = self.softmax(logits)
+        return gate_weights
 
 
-class EEGCNN(nn.Module):
-    def __init__(self):
+class MoEEEGCNN(nn.Module):
+    """Mixture of Experts EEG CNN 模型"""
+
+    def __init__(self, num_experts=4):
         super().__init__()
 
-        self.feature_extractor = nn.Sequential(
-            # 输入形状: (batch, 22, 1000)
-            nn.Conv1d(Config.input_channels, Config.base_channels, 15, padding=7),
-            nn.BatchNorm1d(Config.base_channels),
-            nn.ReLU(),
-            nn.MaxPool1d(4),  # 输出长度 1000//4=250
+        # 定义多个专家（MobileNet1D 或 EEGCNN）
+        self.experts = nn.ModuleList([MobileNet1D() for _ in range(num_experts)])
 
-            nn.Conv1d(Config.base_channels, Config.base_channels * 2, 7, padding=3),
-            nn.BatchNorm1d(Config.base_channels * 2),
-            nn.ReLU(),
-            nn.MaxPool1d(5),  # 250//5=50
+        # 定义门控网络
+        input_size = Config.input_channels * Config.seq_length  # 假设输入的形状为 (batch, channels, length)
+        self.gating_network = GatingNetwork(input_size, num_experts)
 
-            nn.Conv1d(Config.base_channels * 2, Config.base_channels * 4, 5, padding=2),
-            nn.BatchNorm1d(Config.base_channels * 4),
-            nn.ReLU(),
-            nn.AdaptiveAvgPool1d(10)  # 确保50能被10整除
-        )
-
+        # 分类器
         self.classifier = nn.Sequential(
             nn.Flatten(),
-            nn.Linear(Config.base_channels * 4 * 10, 512),
+            nn.Linear(256, 512),
             nn.ReLU(),
             nn.Dropout(0.5),
             nn.Linear(512, 22)
         )
 
     def forward(self, x):
-        features = self.feature_extractor(x)
-        return self.classifier(features)
+        # 获取门控网络的权重
+        gate_weights = self.gating_network(x.view(x.size(0), -1))  # (batch_size, num_experts)
+
+        # 获取每个专家的输出，并将其堆叠成 (batch_size, num_experts, feature_dim)
+        expert_outputs = torch.stack([expert(x) for expert in self.experts], dim=1)  # (batch_size, num_experts, feature_dim)
+
+        # 根据门控网络的权重加权每个专家的输出
+        gate_weights = gate_weights.unsqueeze(-1)  # (batch_size, num_experts, 1)
+
+        # 移除 expert_outputs 的最后一个维度 (1) 得到 (batch_size, num_experts, feature_dim)
+        expert_outputs = expert_outputs.squeeze(-1)  # (batch_size, num_experts, feature_dim)
+
+        # 逐元素相乘并按专家维度求和
+        weighted_output = torch.sum(expert_outputs * gate_weights, dim=1)  # (batch_size, feature_dim)
+
+        # 使用分类器处理加权后的输出
+        output = self.classifier(weighted_output)
+        return output
