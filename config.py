@@ -13,7 +13,7 @@ class Config:
     else:
         data_root = r'G:/labeltuhto'
         num_workers = 0
-    batch_size = 64
+    batch_size = 32
     valid_ratio = 0.3
 
     # 模型参数
@@ -25,13 +25,14 @@ class Config:
     final_pool_size = 10  # 最终自适应池化尺寸
 
     # 训练参数
-    epochs = 30
+    epochs = 100
     lr = 1e-3
     weight_decay = 1e-4
     min_lr = 1e-6  # 最小学习率
     # 设备检测（MPS 或 CPU）
-    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
-
+    device = torch.device("cuda" if torch.cuda.is_available() else
+                          "mps" if torch.backends.mps.is_available() else
+                          "cpu")
     # 日志配置
     log_dir = "./logs"
     model_save_path = "./best_model.pth"

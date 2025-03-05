@@ -40,6 +40,7 @@ class Trainer:
 
             self.optimizer.zero_grad()
 
+            # outputs, balance_loss = self.model(inputs)
             outputs = self.model(inputs)
             loss = self.criterion(outputs, labels)
 
@@ -92,6 +93,7 @@ class Trainer:
                 all_probs.append(sigmoid_outputs.max(dim=1)[0].cpu())  # 取最大概率作为综合概率
                 all_summaries.append(summary.cpu())
                 all_final_preds.append(final_prediction.cpu())
+                # print(final_prediction.cpu(),summary.cpu())
 
         # 基础指标计算
         avg_loss = total_loss / total
@@ -115,7 +117,7 @@ class Trainer:
 
         # 计算AUC
         try:
-            auc = roc_auc_score(summaries, combined_probs)
+            auc = roc_auc_score(summaries, final_preds)
         except ValueError:
             auc = 0.0  # 处理单一类别情况
 
@@ -126,6 +128,7 @@ class Trainer:
             "specificity": specificity,
             "auc": auc,
             "predictions": final_preds,
+            "combined_probs": combined_probs,
             "targets": summaries
         }
 
@@ -148,7 +151,7 @@ class Trainer:
 
             # 定期生成可视化
             if epoch % Config.plot_freq == 0:
-                self.visualizer.plot_training_dashboard()
+                 self.visualizer.plot_training_dashboard()
             # self.visualizer.plot_confusion_matrices(val_labels.numpy(), val_preds.numpy())
 
             # 使用验证集第一个样本进行解释

@@ -1,5 +1,6 @@
 from data_loader import get_dataloaders
 from models import MoEEEGCNN
+from modelsdeepseek import DeepSeekEEGMoE
 from trainer import Trainer
 from config import Config
 import torch
@@ -8,7 +9,9 @@ from sklearn.model_selection import KFold
 from torch.utils.data import Subset, DataLoader
 
 def main():
-    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    device = torch.device("cuda" if torch.cuda.is_available() else
+                          "mps" if torch.backends.mps.is_available() else
+                          "cpu")
     print("Using device:", device)
 
     system_type = platform.system()
@@ -19,11 +22,14 @@ def main():
 
     # 初始化系统
     train_loader, valid_loader, full = get_dataloaders()
-    model = MoEEEGCNN()
-    # 打印模型结构
-    print(model)
+    # model = MoEEEGCNN()
+
     kf = KFold(n_splits=5, shuffle=True, random_state=42)
     for train_idx, valid_idx in kf.split(full):
+        # model = DeepSeekEEGMoE()
+        # 打印模型结构
+        model = MoEEEGCNN()
+        print(model)
         # 创建子集
         train_subset = Subset(full, train_idx)
         valid_subset = Subset(full, valid_idx)
@@ -41,8 +47,6 @@ def main():
             num_workers=Config.num_workers
         )
 
-        model = MoEEEGCNN()
-        print(model)
         # 训练流程
         trainer = Trainer(model, train_loader, valid_loader)
         trainer.train(Config.epochs)
