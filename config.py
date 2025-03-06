@@ -9,7 +9,7 @@ class Config:
     if system_type == "Darwin":
         data_root = r'/Users/jiangtinghao/Downloads/Data/tuh_eeg_seizure/labeltuhto'
         num_workers = 4
-    elif system_type == "linux":
+    elif system_type == "Linux":
         data_root = r'/hy-tmp/labeltuhto'
         num_workers = 4
     else:
