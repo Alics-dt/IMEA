@@ -4,14 +4,15 @@ import torch.nn as nn
 from visualizer import Visualizer
 from torch.optim.lr_scheduler import CosineAnnealingLR
 from sklearn.metrics import roc_auc_score
+import csv
 
 class Trainer:
-    def __init__(self, model, train_loader, valid_loader):
+    def __init__(self, model, train_loader, valid_loader, fold):
         self.model = model.to(Config.device)
         self.train_loader = train_loader
         self.valid_loader = valid_loader
         self.visualizer = Visualizer()
-
+        self.fold = fold  # 保存fold索引
         self.criterion = nn.BCEWithLogitsLoss()
         self.optimizer = torch.optim.AdamW(
             model.parameters(),
@@ -27,7 +28,7 @@ class Trainer:
             eta_min=Config.min_lr if hasattr(Config, 'min_lr') else 1e-6  # 最小学习率
         )
 
-        self.best_auc = float('inf')
+        self.best_auc = 0
 
     def _train_epoch(self):
         self.model.train()
@@ -141,37 +142,36 @@ class Trainer:
             valid_sensitivity = valid_metrics["sensitivity"]
             valid_specificity = valid_metrics["specificity"]
             valid_auc = valid_metrics["auc"]
-
-            # 在每个epoch结束后更新学习率
             current_lr = self.optimizer.param_groups[0]['lr']
-            self.scheduler.step()  # 更新学习率
 
-            # 更新可视化数据
-            self.visualizer.update_metrics(train_loss, valid_loss, train_acc, valid_acc)
+            # 写入CSV
+            with open('training_metrics.csv', 'a', newline='') as f:
+                writer = csv.writer(f)
+                writer.writerow([
+                    self.fold,
+                    epoch + 1,
+                    train_loss,
+                    train_acc,
+                    valid_loss,
+                    valid_acc,
+                    valid_sensitivity,
+                    valid_specificity,
+                    valid_auc,
+                    current_lr
+                ])
 
-            # 定期生成可视化
-            if epoch % Config.plot_freq == 0:
-                 self.visualizer.plot_training_dashboard()
-            # self.visualizer.plot_confusion_matrices(val_labels.numpy(), val_preds.numpy())
+            # 其余代码（如打印、保存模型等）
+            self.scheduler.step()
 
-            # 使用验证集第一个样本进行解释
-            # sample = next(iter(self.valid_loader))[0][0:1].to(Config.device)
+            if valid_auc > self.best_auc:
+                self.best_auc = valid_auc
+                save_path = f"best_model_fold{self.fold}.pth"  # 动态生成路径
+                torch.save(self.model.state_dict(), save_path)
+                print(f"Saved best model for fold {self.fold} at {save_path}")
 
-            # 如果需要可视化所有通道
-            # self.visualizer.visualize_gradcam_all_channels(self.model, sample)
-
-            # SHAP解释
-            # self.visualizer.plot_shap_summary(self.model, sample)
-
-            # 保存最佳模型
-            if valid_metrics["auc"] > self.best_auc:
-                self.best_auc = valid_metrics["auc"]
-                torch.save(self.model.state_dict(), Config.model_save_path)
-
-            # 打印训练和验证指标
             print(f"Epoch {epoch + 1}/{epochs}")
             print(f"Train Loss: {train_loss:.4f} | Acc: {train_acc:.2%}")
             print(f"Valid Loss: {valid_loss:.4f} | Acc: {valid_acc:.2%}")
             print(
                 f"Valid Sensitivity: {valid_sensitivity:.4f} | Specificity: {valid_specificity:.4f} | AUC: {valid_auc:.4f}")
-            print(f"Learning Rate: {current_lr:.6f}\n")  # 添加学习率打印
+            print(f"Learning Rate: {current_lr:.6f}\n")

@@ -63,7 +63,7 @@ class Visualizer:
 
     def visualize_gradcam_all_channels(self, model, sample_input):
         # 获取特征提取层
-        target_layer = model.feature_extractor[-2]
+        target_layer = model.experts[1].features[-3]
 
         # 遍历所有通道
         for channel_idx in range(len(Config.channel_names)):

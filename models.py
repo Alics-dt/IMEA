@@ -124,7 +124,7 @@ class MoEEEGCNN(nn.Module):
 
         # 根据门控网络的权重加权每个专家的输出
         gate_weights = gate_weights.unsqueeze(-1)  # (batch_size, num_experts, 1)
-
+        # print("gate_weights:", gate_weights)
         # 移除 expert_outputs 的最后一个维度 (1) 得到 (batch_size, num_experts, feature_dim)
         expert_outputs = expert_outputs.squeeze(-1)  # (batch_size, num_experts, feature_dim)
 
