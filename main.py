@@ -1,5 +1,5 @@
 from data_loader import get_dataloaders
-from models import MoEEEGCNN
+from modelsv2 import MoEEEGCNN
 from modelsdeepseek import DeepSeekEEGMoE
 from trainer import Trainer
 from config import Config

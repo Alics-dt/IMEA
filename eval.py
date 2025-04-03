@@ -3,7 +3,7 @@ import numpy as np
 import shap
 import matplotlib.pyplot as plt
 from sklearn.metrics import roc_auc_score
-from sklearn.inspection import partial_dependence, PartialDependenceDisplay
+from sklearn.inspection import permutation_importance
 from models import MoEEEGCNN
 from config import Config
 from sklearn.model_selection import KFold
@@ -13,39 +13,32 @@ import os
 
 from sklearn.base import BaseEstimator, ClassifierMixin
 import torch
+import numpy as np
+
 
 class SklearnWrapper(BaseEstimator, ClassifierMixin):
-    def __init__(self, model, device="cpu"):
+    def __init__(self, model):
         self.model = model
-        self.device = torch.device(device)
+        self.device = torch.device("cuda" if torch.cuda.is_available() else
+                                   "mps" if torch.backends.mps.is_available() else "cpu")
         self.model.to(self.device)
-        self.model.eval()  # 进入评估模式
+
+    def fit(self, X, y=None):
+        """空实现 fit 方法，因为模型已在 PyTorch 中训练好"""
+        return self
 
     def predict(self, X):
-        """提供 predict 方法，使其符合 sklearn API"""
-        X_tensor = torch.tensor(X, dtype=torch.float32).to(self.device)
+        """将 X 转换为 PyTorch Tensor 并进行前向传播"""
+        self.model.eval()
         with torch.no_grad():
+            X_tensor = torch.tensor(X, dtype=torch.float32).to(self.device)
             outputs = self.model(X_tensor)
-            probs = torch.sigmoid(outputs)  # 归一化到 [0,1]
-            preds = (probs > 0.5).cpu().numpy()  # 转 numpy
-        return preds
-
-    def predict_proba(self, X):
-        """提供 predict_proba 方法"""
-        X_tensor = torch.tensor(X, dtype=torch.float32).to(self.device)
-        with torch.no_grad():
-            outputs = self.model(X_tensor)
-            probs = torch.sigmoid(outputs).cpu().numpy()  # 概率输出
-        return np.hstack([1 - probs, probs])  # 二分类：返回 [p(0), p(1)]
-
-    def fit(self, X, y):
-        """Sklearn 需要 fit 方法，但我们不训练，因此直接 pass"""
-        pass
-
+            probs = torch.sigmoid(outputs)
+            predictions = (probs > 0.5).cpu().numpy().astype(int)  # 转换为 NumPy 格式
+        return predictions
 
 # **创建结果保存目录**
 os.makedirs("results", exist_ok=True)
-
 
 # **评估函数**
 def evaluate_model(model, valid_loader):
@@ -96,19 +89,40 @@ def evaluate_model(model, valid_loader):
     }
 
 
-# **PDP 分析**
-def plot_pdp(model, dataset, feature_idx, feature_name):
-    X = np.array([data[0].numpy() for data in dataset])
-    pd_results = partial_dependence(model, X, features=[feature_idx])
+def compute_pfi(model, dataset, valid_loader, num_repeats=5):
+    print("Computing Permutation Feature Importance (PFI)...")
 
-    fig, ax = plt.subplots()
-    PartialDependenceDisplay(pd_results, [feature_idx]).plot(ax=ax)
-    plt.xlabel(feature_name)
-    plt.ylabel("Partial Dependence")
-    plt.title(f"PDP for {feature_name}")
-    plt.savefig(f"results/pdp_{feature_name}.png")  # 保存 PDP 图
+    model.eval()
+
+    # **获取数据**
+    X = torch.stack([data[0] for data in dataset]).cpu().numpy()
+    y = torch.stack([data[1] for data in dataset]).cpu().numpy()
+
+    # **用 SklearnWrapper 适配模型**
+    wrapped_model = SklearnWrapper(model)
+
+    # **计算 PFI**
+    pfi_results = permutation_importance(wrapped_model, X, y, scoring="accuracy",
+                                         n_repeats=num_repeats, random_state=42)
+
+    # **保存 PFI 结果**
+    import pickle
+    with open("results/pfi_results.pkl", "wb") as f:
+        pickle.dump(pfi_results, f)
+
+    # **绘制 PFI 重要性图**
+    feature_importances = pfi_results.importances_mean
+    feature_names = [f"Feature {i}" for i in range(len(feature_importances))]
+
+    plt.figure(figsize=(10, 6))
+    plt.barh(feature_names, feature_importances, color="skyblue")
+    plt.xlabel("Importance Score")
+    plt.ylabel("Feature")
+    plt.title("Permutation Feature Importance (PFI)")
+    plt.savefig("results/pfi_importance.png")
     plt.close()
 
+    print("PFI 计算完成并已保存！")
 
 # **SHAP 分析**
 def compute_shap_values(model, dataset, num_samples=50):
@@ -144,7 +158,6 @@ if __name__ == "__main__":
     model = MoEEEGCNN()
     model.load_state_dict(torch.load("best_model_fold0.pth", map_location=device))
     model.to(device)
-    wrapped_model = SklearnWrapper(model)
 
     train_loader, valid_loader, full = get_dataloaders()
 
@@ -155,12 +168,12 @@ if __name__ == "__main__":
         train_subset = Subset(full, train_idx)
         valid_subset = Subset(full, valid_idx)
         train_loader = DataLoader(train_subset, batch_size=Config.batch_size, shuffle=True, num_workers=Config.num_workers)
-        valid_loader = DataLoader(valid_subset, batch_size=Config.batch_size, shuffle=False, num_workers=Config.num_workers)
+        valid_loader = DataLoader(valid_subset, batch_size=1, shuffle=False, num_workers=Config.num_workers)
 
         results = evaluate_model(model, valid_loader)
         print(f"Fold {fold} Results: {results}")
 
-        plot_pdp(wrapped_model, full, feature_idx=0, feature_name="Feature 1")
+        compute_pfi(model, full, valid_loader)
         compute_shap_values(model, full)
 
         print("----------------------------------------------------")
