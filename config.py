@@ -37,7 +37,7 @@ class Config:
                           "cpu")
     # 日志配置
     log_dir = "./logs"
-    model_save_path = "./best_model.pth"
+    model_save_path = "./savepth"
     plot_freq = 5        # 每5个epoch生成可视化
     channel_names = [
     'FP1-F7', 'F7-T3', 'T3-T5', 'T5-O1', 'FP2-F8', 'F8-T4', 'T4-T6', 'T6-O2',

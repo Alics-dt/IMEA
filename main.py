@@ -1,10 +1,10 @@
 from data_loader import get_dataloaders
-from modelsv2 import MoEEEGCNN
-from modelsdeepseek import DeepSeekEEGMoE
-from trainer import Trainer
+from modelzoo.modelsv2 import MoEEEGCNN
+from trainerv2 import Trainer
 from config import Config
 import torch
 import platform
+import numpy as np
 from sklearn.model_selection import KFold
 from torch.utils.data import Subset, DataLoader
 import csv
