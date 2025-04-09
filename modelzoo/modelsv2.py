@@ -107,7 +107,7 @@ class MoEEEGCNN(nn.Module):
             nn.Linear(256, 512),
             nn.ReLU(),
             nn.Dropout(0.5),
-            nn.Linear(512, 1)
+            nn.Linear(512, 22)
         )
 
     def forward(self, x):
@@ -124,7 +124,7 @@ class MoEEEGCNN(nn.Module):
 
         # 使用分类器处理加权后的输出
         output = self.classifier(weighted_output)
-        return output # , gate_weights, attn_weights  # 返回分类结果 + 可解释性信息
+        return output , gate_weights, attn_weights  # 返回分类结果 + 可解释性信息
 
 
 def visualize_attention(attn_weights, title="Attention Heatmap"):
