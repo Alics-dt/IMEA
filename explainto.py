@@ -2,7 +2,7 @@ import os
 import time
 import torch
 import logging
-import matplotlib.pyplot as plt
+import matplotlib
 import seaborn as sns
 from torch.utils.data import DataLoader, Subset
 from sklearn.model_selection import KFold
@@ -20,11 +20,13 @@ import numpy as np
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 import matplotlib.pyplot as plt
-plt.rcParams['font.sans-serif'] = ['STHeiti']  # 设置中文字体（黑体）
-plt.rcParams['axes.unicode_minus'] = False    # 解决负号显示问题
+
+matplotlib.rcParams['font.sans-serif'] = ['SimHei']  # 用黑体显示中文
+matplotlib.rcParams['axes.unicode_minus'] = False  # 正常显示负号
+
 
 class ActivationMaximization:
-    def __init__(self, model, target_layer, target_channel=None, device='mps'):
+    def __init__(self, model, target_layer, target_channel=None, device='cuda'):
         """
         Args:
             model: 目标神经网络模型
@@ -120,7 +122,7 @@ class ActivationMaximization:
 
     @staticmethod
     def visualize_pattern(pattern, channel_labels, fs=250, title="EEG Activation Pattern"):
-        plt.figure(figsize=(20, 12))
+        plt.figure(figsize=(18, 9))
 
         # --------------------------
         # 主热力图（通道名称按脑区着色）
@@ -175,42 +177,48 @@ class ActivationMaximization:
         # --------------------------
 
         # (A) 脑区颜色图例
-        ax_brain = plt.subplot2grid((4, 4), (0, 3), rowspan=3)
+        ax_brain = plt.subplot2grid((4, 4), (0, 3), rowspan=1)
         for region, color in colors.items():
             ax_brain.barh(region, 0, color=color, label=region)
         ax_brain.legend(title="Brain Regions", loc='center', fontsize=10)
         ax_brain.axis('off')
 
         # (B) 时间序列（示例通道：C3-Cz）
-        ax_time = plt.subplot2grid((4, 4), (3, 0), colspan=3)
+        ax_time = plt.subplot2grid((4, 4), (3, 0), colspan=4)
         sample_points = np.arange(pattern.shape[1])
-        channel_idx = channel_labels.index('C3-Cz')  # 确保通道存在
+        channel_idx = channel_labels.index('T3-C3')  # 确保通道存在
         ax_time.plot(sample_points, pattern[channel_idx], color='#2c7bb6', linewidth=1)
-        ax_time.set_xlabel(f"Time (samples) @ {fs} Hz → 0-{fs//2} Hz", fontsize=10)
-        ax_time.set_ylabel("Amplitude (C3-Cz)", fontsize=10)
+        ax_time.set_xlabel(f"Time (samples) @ {fs} Hz → 0-{fs // 2} Hz", fontsize=10)
+        ax_time.set_ylabel("Amplitude (T3-C3)", fontsize=10)
         ax_time.grid(alpha=0.3)
 
         # (C) 功率谱分析
-        ax_spectrum = plt.subplot2grid((4, 4), (3, 3))
+        ax_spectrum = plt.subplot2grid((4, 4), (1, 3), rowspan=2)
         from scipy.signal import welch
-        f, Pxx = welch(pattern[channel_idx], fs=fs, nperseg=256)
+        f, Pxx = welch(pattern[channel_idx], fs=fs, nperseg=250)
         ax_spectrum.plot(f, Pxx, color='#d7191c', linewidth=1)
         ax_spectrum.set_xlim(0, 30)  # 聚焦 0-30 Hz
         ax_spectrum.set_xlabel('Frequency (Hz)', fontsize=8)
         ax_spectrum.set_ylabel('Power', fontsize=8)
-        ax_spectrum.set_title('C3-Cz Power Spectrum', fontsize=9)
+        ax_spectrum.set_title('T3-C3 Power Spectrum', fontsize=9)
         ax_spectrum.grid(alpha=0.3)
 
         plt.tight_layout()
         plt.show()
 
+
+device = torch.device("cuda" if torch.cuda.is_available() else
+                      "mps" if torch.backends.mps.is_available() else
+                      "cpu")
+print("Using device:", device)
 # 假设 model 是你的 MoEEEGCNN 实例
 model = MoEEEGCNN(num_experts=4).eval()
-model.load_state_dict(torch.load("best_fold1.pth", map_location="mps"))  # 加载预训练权重
+model.load_state_dict(torch.load("best_fold1.pth", map_location=device))  # 加载预训练权重
 
 # 选择目标层（例如第一个专家的最后一个卷积层）
-target_layer = model.experts[0].features[-1].pointwise
-# target_layer = model.gating_network.fc2
+target_layer = model.experts[0].features[3].pointwise
+# target_layer = model.gating_network.fc1
+# target_layer = model.classifier[4]
 
 # 创建Activation Maximization实例
 am = ActivationMaximization(model, target_layer, target_channel=0)  # 最大化第0个通道
@@ -231,14 +239,3 @@ ActivationMaximization.visualize_pattern(
     fs=250,  # 假设采样率250Hz
     title="Expert 0 - Max Activation Pattern with Interpretable Guides"
 )
-
-from scipy import signal
-# 对特定通道做频谱分析
-ch_idx = CHANNEL_LABELS.index('C3-Cz')
-f, Pxx = signal.welch(pattern[ch_idx], fs=250)  # 假设采样率250Hz
-plt.plot(f, Pxx)
-plt.xlabel('Frequency (Hz)')
-plt.ylabel('Power')
-plt.title(f'Power Spectrum - {CHANNEL_LABELS[ch_idx]}')
-plt.tight_layout()
-plt.show()
