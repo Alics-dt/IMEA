@@ -78,7 +78,7 @@ class TransformerGatingNetwork(nn.Module):
         """
         x: shape [B, T, C] -> [batch_size, 时间步, 通道数]
         """
-        x = x.permute(0, 2, 1)  # 变换为 (batch_size, 250, 22) 适配 MultiheadAttention
+        x = x.permute(0, 2, 1)  # 变换为 (batch_size, 1000, 22) 适配 MultiheadAttention
         attn_output, attn_weights = self.attention(x, x, x)  # (B, T, C), (B, T, T)
         pooled = attn_output.mean(dim=1)  # 时间维度池化
 
@@ -116,7 +116,7 @@ class MoEEEGCNN(nn.Module):
 
         # 获取每个专家的输出
         expert_outputs = torch.stack([expert(x) for expert in self.experts], dim=1)  # (batch_size, num_experts, feature_dim)
-
+        print(expert_outputs.shape)
         # 逐元素相乘并按专家维度求和
         gate_weights = gate_weights.unsqueeze(-1)  # (batch_size, num_experts, 1)
         expert_outputs = expert_outputs.squeeze(-1)  # (batch_size, num_experts, feature_dim)
@@ -124,7 +124,7 @@ class MoEEEGCNN(nn.Module):
 
         # 使用分类器处理加权后的输出
         output = self.classifier(weighted_output)
-        return output , gate_weights, attn_weights  # 返回分类结果 + 可解释性信息
+        return output #, gate_weights, attn_weights  # 返回分类结果 + 可解释性信息
 
 
 def visualize_attention(attn_weights, title="Attention Heatmap"):
@@ -154,7 +154,8 @@ def visualize_expert_weights(gate_weights, title="Expert Selection Weights"):
     plt.title(title)
     plt.show()
 
-# model = MoEEEGCNN(num_experts=4)
+model = MoEEEGCNN(num_experts=4)
+print(model)
 # x = torch.randn(8, 22, 250)  # EEG 输入 (batch=1, time=250, channels=22)
 #
 # output, gate_weights, attn_weights = model(x)

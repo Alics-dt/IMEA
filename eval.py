@@ -102,7 +102,7 @@ if __name__ == "__main__":
     print("Using device:", device)
 
     model = MoEEEGCNN()
-    model.load_state_dict(torch.load("best_model_fold0.pth", map_location=device))
+    model.load_state_dict(torch.load("best_fold1.pth", map_location=device))
     model.to(device)
 
     train_loader, valid_loader, full = get_dataloaders()
