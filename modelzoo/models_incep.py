@@ -1,0 +1,153 @@
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import matplotlib.pyplot as plt
+import seaborn as sns
+from config import Config
+
+class InceptionBlock1D(nn.Module):
+    def __init__(self, in_channels):
+        super().__init__()
+        self.branch1 = nn.Conv1d(in_channels, 64, kernel_size=1)
+
+        self.branch2 = nn.Sequential(
+            nn.Conv1d(in_channels, 64, kernel_size=1),
+            nn.Conv1d(64, 64, kernel_size=3, padding=1)
+        )
+
+        self.branch3 = nn.Sequential(
+            nn.Conv1d(in_channels, 64, kernel_size=1),
+            nn.Conv1d(64, 64, kernel_size=5, padding=2)
+        )
+
+        self.branch4 = nn.Sequential(
+            nn.MaxPool1d(kernel_size=3, stride=1, padding=1),
+            nn.Conv1d(in_channels, 64, kernel_size=1)
+        )
+
+    def forward(self, x):
+        return torch.cat([
+            self.branch1(x),
+            self.branch2(x),
+            self.branch3(x),
+            self.branch4(x)
+        ], dim=1)
+
+class Inception1D(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.inception = nn.Sequential(
+            InceptionBlock1D(Config.input_channels),
+            nn.AdaptiveAvgPool1d(1)
+        )
+
+    def forward(self, x):
+        return self.inception(x)
+
+class TransformerGatingNetwork(nn.Module):
+    """基于 Transformer 注意力的门控网络"""
+
+    def __init__(self, input_size, num_experts, num_heads=2, hidden_dim=128):
+        super().__init__()
+
+        # 多头自注意力（关注不同时间步的 EEG 特征）
+        self.attention = nn.MultiheadAttention(embed_dim=input_size, num_heads=num_heads, batch_first=True)
+
+        # MLP 层
+        self.fc1 = nn.Linear(input_size, hidden_dim)
+        self.fc2 = nn.Linear(hidden_dim, num_experts)
+
+        # 门控归一化
+        self.softmax = nn.Softmax(dim=-1)
+
+    def forward(self, x):
+        """
+        x: shape [B, T, C] -> [batch_size, 时间步, 通道数]
+        """
+        x = x.permute(0, 2, 1)  # 变换为 (batch_size, 1000, 22) 适配 MultiheadAttention
+        attn_output, attn_weights = self.attention(x, x, x)  # (B, T, C), (B, T, T)
+        pooled = attn_output.mean(dim=1)  # 时间维度池化
+
+        x = F.gelu(self.fc1(pooled))  # 使用 GELU 代替 ReLU
+        logits = self.fc2(x)
+        gate_weights = self.softmax(logits)  # 归一化专家权重
+
+        return gate_weights, attn_weights  # 输出专家权重 & 注意力矩阵
+
+
+class MoEEEGCNN(nn.Module):
+    """Mixture of Experts EEG CNN 模型"""
+
+    def __init__(self, num_experts=4):
+        super().__init__()
+
+        # 定义多个专家（MobileNet1D 或 EEGCNN）
+        self.experts = nn.ModuleList([Inception1D() for _ in range(num_experts)])
+
+        # 定义门控网络
+        self.gating_network = TransformerGatingNetwork(input_size=Config.input_channels, num_experts=num_experts)
+
+        # 分类器
+        self.classifier = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(256, 512),
+            nn.ReLU(),
+            nn.Dropout(0.5),
+            nn.Linear(512, 22)
+        )
+
+    def forward(self, x):
+        # 获取门控网络的权重
+        gate_weights, attn_weights = self.gating_network(x)  # (batch_size, num_experts)
+
+        # 获取每个专家的输出
+        expert_outputs = torch.stack([expert(x) for expert in self.experts], dim=1)  # (batch_size, num_experts, feature_dim)
+        # print(expert_outputs.shape)
+        # 逐元素相乘并按专家维度求和
+        gate_weights = gate_weights.unsqueeze(-1)  # (batch_size, num_experts, 1)
+        expert_outputs = expert_outputs.squeeze(-1)  # (batch_size, num_experts, feature_dim)
+        weighted_output = torch.sum(expert_outputs * gate_weights, dim=1)  # (batch_size, feature_dim)
+
+        # 使用分类器处理加权后的输出
+        output = self.classifier(weighted_output)
+        return output #, gate_weights, attn_weights  # 返回分类结果 + 可解释性信息
+
+
+# def visualize_attention(attn_weights, title="Attention Heatmap"):
+#     """
+#     可视化注意力热图
+#     :param attn_weights: shape [T, T]，时间步之间的注意力关系
+#     """
+#     attn_weights = attn_weights.detach().cpu().numpy()
+#     plt.figure(figsize=(8, 6))
+#     sns.heatmap(attn_weights, cmap="coolwarm", annot=False, fmt=".2f")
+#     plt.title(title)
+#     plt.xlabel("Time Step")
+#     plt.ylabel("Time Step")
+#     plt.show()
+#
+#
+# def visualize_expert_weights(gate_weights, title="Expert Selection Weights"):
+#     """
+#     可视化专家选择权重
+#     :param gate_weights: shape [num_experts]，不同专家的选择概率
+#     """
+#     gate_weights = gate_weights.detach().cpu().numpy()
+#     plt.figure(figsize=(6, 4))
+#     plt.bar(range(len(gate_weights)), gate_weights, color="royalblue")
+#     plt.xlabel("Expert Index")
+#     plt.ylabel("Weight")
+#     plt.title(title)
+#     plt.show()
+#
+# model = MoEEEGCNN(num_experts=4)
+# print(model)
+# x = torch.randn(8, 22, 250)  # EEG 输入 (batch=1, time=250, channels=22)
+#
+# output, gate_weights, attn_weights = model(x)
+#
+# # 可视化注意力热图
+# visualize_attention(attn_weights[0])  # 绘制注意力
+#
+# # 可视化专家选择
+# visualize_expert_weights(gate_weights[0])

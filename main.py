@@ -1,6 +1,6 @@
 from data_loader import get_dataloaders
-from modelzoo.modelsv2 import MoEEEGCNN
-from trainerv1 import Trainer
+from modelzoo.models_incep import MoEEEGCNN
+from trainerv0 import Trainer
 from config import Config
 import torch
 import platform

@@ -7,7 +7,6 @@ from sklearn.metrics import roc_auc_score
 import csv
 
 
-
 class Trainer:
     def __init__(self, model, train_loader, valid_loader, fold):
         self.model = model.to(Config.device)

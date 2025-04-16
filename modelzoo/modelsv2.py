@@ -116,7 +116,7 @@ class MoEEEGCNN(nn.Module):
 
         # 获取每个专家的输出
         expert_outputs = torch.stack([expert(x) for expert in self.experts], dim=1)  # (batch_size, num_experts, feature_dim)
-        print(expert_outputs.shape)
+        # print(expert_outputs.shape)
         # 逐元素相乘并按专家维度求和
         gate_weights = gate_weights.unsqueeze(-1)  # (batch_size, num_experts, 1)
         expert_outputs = expert_outputs.squeeze(-1)  # (batch_size, num_experts, feature_dim)
@@ -127,35 +127,35 @@ class MoEEEGCNN(nn.Module):
         return output #, gate_weights, attn_weights  # 返回分类结果 + 可解释性信息
 
 
-def visualize_attention(attn_weights, title="Attention Heatmap"):
-    """
-    可视化注意力热图
-    :param attn_weights: shape [T, T]，时间步之间的注意力关系
-    """
-    attn_weights = attn_weights.detach().cpu().numpy()
-    plt.figure(figsize=(8, 6))
-    sns.heatmap(attn_weights, cmap="coolwarm", annot=False, fmt=".2f")
-    plt.title(title)
-    plt.xlabel("Time Step")
-    plt.ylabel("Time Step")
-    plt.show()
-
-
-def visualize_expert_weights(gate_weights, title="Expert Selection Weights"):
-    """
-    可视化专家选择权重
-    :param gate_weights: shape [num_experts]，不同专家的选择概率
-    """
-    gate_weights = gate_weights.detach().cpu().numpy()
-    plt.figure(figsize=(6, 4))
-    plt.bar(range(len(gate_weights)), gate_weights, color="royalblue")
-    plt.xlabel("Expert Index")
-    plt.ylabel("Weight")
-    plt.title(title)
-    plt.show()
-
-model = MoEEEGCNN(num_experts=4)
-print(model)
+# def visualize_attention(attn_weights, title="Attention Heatmap"):
+#     """
+#     可视化注意力热图
+#     :param attn_weights: shape [T, T]，时间步之间的注意力关系
+#     """
+#     attn_weights = attn_weights.detach().cpu().numpy()
+#     plt.figure(figsize=(8, 6))
+#     sns.heatmap(attn_weights, cmap="coolwarm", annot=False, fmt=".2f")
+#     plt.title(title)
+#     plt.xlabel("Time Step")
+#     plt.ylabel("Time Step")
+#     plt.show()
+#
+#
+# def visualize_expert_weights(gate_weights, title="Expert Selection Weights"):
+#     """
+#     可视化专家选择权重
+#     :param gate_weights: shape [num_experts]，不同专家的选择概率
+#     """
+#     gate_weights = gate_weights.detach().cpu().numpy()
+#     plt.figure(figsize=(6, 4))
+#     plt.bar(range(len(gate_weights)), gate_weights, color="royalblue")
+#     plt.xlabel("Expert Index")
+#     plt.ylabel("Weight")
+#     plt.title(title)
+#     plt.show()
+#
+# model = MoEEEGCNN(num_experts=4)
+# print(model)
 # x = torch.randn(8, 22, 250)  # EEG 输入 (batch=1, time=250, channels=22)
 #
 # output, gate_weights, attn_weights = model(x)
