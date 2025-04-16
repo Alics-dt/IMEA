@@ -203,6 +203,12 @@ class ActivationMaximization:
         ax_spectrum.set_title('T3-C3 Power Spectrum', fontsize=9)
         ax_spectrum.grid(alpha=0.3)
 
+        # 保存图片
+        plt.savefig('am_plot.png', dpi=600, bbox_inches='tight')  # 高分辨率保存
+        # 参数说明：
+        # - 'high_resolution_plot.png': 图片文件名
+        # - dpi=300: 分辨率设置为300 DPI，适合用于论文
+        # - bbox_inches='tight': 自动裁剪图片周围的空白区域
         plt.tight_layout()
         plt.show()
 
