@@ -41,7 +41,7 @@ def create_result_dir(fold):
     timestamp = time.strftime("%Y%m%d_%H%M%S")  # 获取当前时间戳
     save_dir = f"results/fold_{fold}_{timestamp}"  # 拼接结果目录路径
     os.makedirs(save_dir, exist_ok=True)  # 创建目录，若已存在则不报错
-    os.makedirs("logs", exist_ok=True)  # 确保日志目录存在
+    os.makedirs("../logs", exist_ok=True)  # 确保日志目录存在
     return save_dir
 
 # 统一保存图片
@@ -229,7 +229,7 @@ if __name__ == "__main__":
 
     # 加载模型
     model = MoEEEGCNN().to(device)  # 实例化模型并移动到设备上
-    model.load_state_dict(torch.load("best_fold1.pth", map_location=device))  # 加载预训练权重
+    model.load_state_dict(torch.load("../best_fold1.pth", map_location=device))  # 加载预训练权重
 
     # 获取数据集
     _, _, dataset = get_dataloaders()  # 加载训练集、验证集和测试集
