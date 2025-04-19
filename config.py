@@ -4,6 +4,7 @@ import platform
 # 判断系统类型
 system_type = platform.system()
 
+
 class Config:
     # 数据配置
     if system_type == "Darwin":
@@ -13,7 +14,7 @@ class Config:
         data_root = r'/hy-tmp/labeltuhto'
         num_workers = 4
     else:
-        data_root = r'G:/labeltuhto'
+        data_root = r'E:/labeltuhto'
         num_workers = 0
     batch_size = 32
     valid_ratio = 0.3

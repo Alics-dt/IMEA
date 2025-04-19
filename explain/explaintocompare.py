@@ -218,7 +218,7 @@ class ActivationMaximization:
         # 绘制两条功率谱曲线
         ax_spectrum.plot(f0, Pxx0, color='#2c7bb6', linewidth=1, label="Pattern 0")
         ax_spectrum.plot(f1, Pxx1, color='#d7191c', linewidth=1, label="Pattern 1")
-        ax_spectrum.set_xlim(0, 30)  # 聚焦 0-30 Hz
+        ax_spectrum.set_xlim(0, 60)  # 聚焦 0-30 Hz
         ax_spectrum.set_xlabel('Frequency (Hz)', fontsize=10)
         ax_spectrum.set_ylabel('Power', fontsize=10)
         # ax_spectrum.set_title('T3-C3 Power Spectrum Comparison', fontsize=12)
@@ -236,11 +236,11 @@ device = torch.device("cuda" if torch.cuda.is_available() else
 print("Using device:", device)
 # 假设 model 是你的 MoEEEGCNN 实例
 model = MoEEEGCNN(num_experts=4).eval()
-model.load_state_dict(torch.load("./best_fold1.pth", map_location=device))  # 加载预训练权重
+model.load_state_dict(torch.load("../best_fold1.pth", map_location=device))  # 加载预训练权重
 
 # 选择目标层（例如第一个专家的最后一个卷积层）
 target_layer0 = model.experts[0].features[3].pointwise
-target_layer1 = model.experts[0].features[-1].pointwise
+target_layer1 = model.experts[0].features[9].pointwise
 # target_layer = model.gating_network.fc1
 # target_layer = model.classifier[4]
 

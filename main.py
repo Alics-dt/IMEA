@@ -1,5 +1,5 @@
 from data_loader import get_dataloaders
-from modelzoo.modelsv2change import MoEEEGCNN
+from modelzoo.modelsv2pro import MoEEEGCNN
 from trainerv0 import Trainer
 from config import Config
 import torch
@@ -8,6 +8,7 @@ import numpy as np
 from sklearn.model_selection import KFold
 from torch.utils.data import Subset, DataLoader
 import csv
+
 
 def main():
     device = torch.device("cuda" if torch.cuda.is_available() else

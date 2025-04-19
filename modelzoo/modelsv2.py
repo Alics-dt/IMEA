@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from config import Config
 
+
 class DepthwiseSeparableConv1d(nn.Module):
     """深度可分离卷积的1D实现（保持特征图长度）"""
 
@@ -154,8 +155,8 @@ class MoEEEGCNN(nn.Module):
 #     plt.title(title)
 #     plt.show()
 #
-# model = MoEEEGCNN(num_experts=4)
-# print(model)
+model = MoEEEGCNN(num_experts=4)
+print(model)
 # x = torch.randn(8, 22, 250)  # EEG 输入 (batch=1, time=250, channels=22)
 #
 # output, gate_weights, attn_weights = model(x)

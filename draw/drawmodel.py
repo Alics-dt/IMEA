@@ -4,7 +4,7 @@ import torch
 
 # 创建示例输入
 model = MoEEEGCNN(num_experts=4)
-x = torch.randn(1, 22, 250)  # 示例输入 (batch=1, channels=22, time=250)
+x = torch.randn(1, 22, 1000)  # 示例输入 (batch=1, channels=22, time=250)
 
 # 生成计算图
 output = model(x)

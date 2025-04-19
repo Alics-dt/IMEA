@@ -185,7 +185,7 @@ class Trainer:
         # Convert to numpy arrays
         probs = torch.cat(all_probs).numpy()
         labels_all = torch.cat(all_labels).numpy()
-        preds_all = (probs > 0.5).astype(int)
+        preds_all = (probs > 0.3).astype(int)
 
         # Calculate metrics
         global_acc = accuracy_score(labels_all.flatten(), preds_all.flatten())
