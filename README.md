@@ -12,7 +12,7 @@ Interpretable Mixture of Experts with Attention (IMEA)
 
 ### 版权
 
-Copyright © 2026 Tinghao Jiang. All rights reserved.
+Copyright © 2026 Yifei Sun, Tinghao Jiang, Yunxiang Gao, and Jingjing Shang. All rights reserved.
 
 本代码仅供同行评审查阅。未经版权所有者书面许可，不得复制、修改、再分发或用于商业用途。
 
@@ -26,6 +26,6 @@ The current code still contains some redundant parts, and the file structure is 
 
 ### Copyright
 
-Copyright © 2026 Tinghao Jiang. All rights reserved.
+Copyright © 2026 Yifei Sun, Tinghao Jiang, Yunxiang Gao, and Jingjing Shang. All rights reserved.
 
 This code is provided solely for peer review. It may not be copied, modified, redistributed, or used for commercial purposes without the written permission of the copyright holder.
